@@ -1,0 +1,109 @@
+import { 
+  type User, 
+  type InsertUser, 
+  type Contact, 
+  type InsertContact,
+  type Registration,
+  type InsertRegistration,
+  type InvestorMentor,
+  type InsertInvestorMentor,
+  type Sponsorship,
+  type InsertSponsorship,
+  users,
+  contactSubmissions,
+  registrations,
+  investorMentorApplications,
+  sponsorshipInquiries,
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, desc } from "drizzle-orm";
+import { randomUUID } from "crypto";
+
+export interface IStorage {
+  getUser(id: string): Promise<User | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+  
+  createContact(contact: InsertContact): Promise<Contact>;
+  getContacts(): Promise<Contact[]>;
+  
+  createRegistration(registration: InsertRegistration): Promise<Registration>;
+  getRegistrations(): Promise<Registration[]>;
+  getRegistrationByRegistrationId(registrationId: string): Promise<Registration | undefined>;
+  
+  createInvestorMentor(application: InsertInvestorMentor): Promise<InvestorMentor>;
+  getInvestorMentors(): Promise<InvestorMentor[]>;
+  
+  createSponsorship(inquiry: InsertSponsorship): Promise<Sponsorship>;
+  getSponsorships(): Promise<Sponsorship[]>;
+}
+
+export class DatabaseStorage implements IStorage {
+  async getUser(id: string): Promise<User | undefined> {
+    const result = await db.select().from(users).where(eq(users.id, id));
+    return result[0];
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const result = await db.select().from(users).where(eq(users.username, username));
+    return result[0];
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const id = randomUUID();
+    const result = await db.insert(users).values({ ...insertUser, id }).returning();
+    return result[0];
+  }
+
+  async createContact(insertContact: InsertContact): Promise<Contact> {
+    const id = randomUUID();
+    const result = await db.insert(contactSubmissions).values({ ...insertContact, id }).returning();
+    return result[0];
+  }
+
+  async getContacts(): Promise<Contact[]> {
+    return await db.select().from(contactSubmissions).orderBy(desc(contactSubmissions.createdAt));
+  }
+
+  async createRegistration(insertRegistration: InsertRegistration): Promise<Registration> {
+    const id = randomUUID();
+    const registrationId = `KSF-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substr(2, 4).toUpperCase()}`;
+    const result = await db.insert(registrations).values({ 
+      ...insertRegistration, 
+      id, 
+      registrationId 
+    }).returning();
+    return result[0];
+  }
+
+  async getRegistrationByRegistrationId(registrationId: string): Promise<Registration | undefined> {
+    const result = await db.select().from(registrations).where(eq(registrations.registrationId, registrationId));
+    return result[0];
+  }
+
+  async getRegistrations(): Promise<Registration[]> {
+    return await db.select().from(registrations).orderBy(desc(registrations.createdAt));
+  }
+
+  async createInvestorMentor(insertData: InsertInvestorMentor): Promise<InvestorMentor> {
+    const id = randomUUID();
+    const result = await db.insert(investorMentorApplications).values({ ...insertData, id }).returning();
+    return result[0];
+  }
+
+  async getInvestorMentors(): Promise<InvestorMentor[]> {
+    return await db.select().from(investorMentorApplications).orderBy(desc(investorMentorApplications.createdAt));
+  }
+
+  async createSponsorship(insertData: InsertSponsorship): Promise<Sponsorship> {
+    const id = randomUUID();
+    const result = await db.insert(sponsorshipInquiries).values({ ...insertData, id }).returning();
+    return result[0];
+  }
+
+  async getSponsorships(): Promise<Sponsorship[]> {
+    return await db.select().from(sponsorshipInquiries).orderBy(desc(sponsorshipInquiries.createdAt));
+  }
+}
+
+export const storage = new DatabaseStorage();
